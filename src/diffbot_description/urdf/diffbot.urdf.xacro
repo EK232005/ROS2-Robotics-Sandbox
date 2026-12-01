@@ -1,0 +1,142 @@
+<?xml version="1.0"?>
+<!--
+  diffbot: 2-wheeled differential-drive robot, two passive casters, 2D lidar.
+  Frames:  base_footprint (on ground) -> base_link (axle height)
+                                      -> left_wheel / right_wheel / casters / lidar_link
+  Convention: +X forward, +Y left, +Z up.
+-->
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="diffbot">
+
+  <!-- ============ Parameters (SI units) ============ -->
+  <xacro:property name="wheel_radius"     value="0.05"/>
+  <xacro:property name="wheel_width"      value="0.03"/>
+  <xacro:property name="wheel_separation" value="0.30"/>
+  <xacro:property name="wheel_mass"       value="0.4"/>
+
+  <xacro:property name="chassis_l"    value="0.30"/>
+  <xacro:property name="chassis_w"    value="0.22"/>
+  <xacro:property name="chassis_h"    value="0.08"/>
+  <xacro:property name="chassis_mass" value="4.0"/>
+
+  <xacro:property name="caster_radius" value="0.025"/>
+  <xacro:property name="caster_mass"   value="0.05"/>
+  <xacro:property name="caster_x"      value="0.11"/>
+
+  <xacro:property name="lidar_radius" value="0.04"/>
+  <xacro:property name="lidar_h"      value="0.04"/>
+  <xacro:property name="lidar_mass"   value="0.1"/>
+  <xacro:property name="lidar_x"      value="0.05"/>
+
+  <xacro:include filename="$(find diffbot_description)/urdf/inertial_macros.xacro"/>
+
+  <!-- ============ Materials ============ -->
+  <material name="body_blue"><color rgba="0.20 0.40 0.80 1.0"/></material>
+  <material name="tyre_black"><color rgba="0.10 0.10 0.10 1.0"/></material>
+  <material name="caster_grey"><color rgba="0.60 0.60 0.60 1.0"/></material>
+  <material name="lidar_red"><color rgba="0.85 0.15 0.15 1.0"/></material>
+
+  <!-- ============ Base ============ -->
+  <link name="base_footprint"/>
+
+  <joint name="base_joint" type="fixed">
+    <parent link="base_footprint"/>
+    <child link="base_link"/>
+    <origin xyz="0 0 ${wheel_radius}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- base_link origin = centre of the axle line, at axle height -->
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 ${chassis_h/2}" rpy="0 0 0"/>
+      <geometry><box size="${chassis_l} ${chassis_w} ${chassis_h}"/></geometry>
+      <material name="body_blue"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${chassis_h/2}" rpy="0 0 0"/>
+      <geometry><box size="${chassis_l} ${chassis_w} ${chassis_h}"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 ${chassis_h/2}" rpy="0 0 0"/>
+      <mass value="${chassis_mass}"/>
+      <xacro:box_inertia m="${chassis_mass}" x="${chassis_l}" y="${chassis_w}" z="${chassis_h}"/>
+    </inertial>
+  </link>
+
+  <!-- ============ Drive wheels ============ -->
+  <xacro:macro name="wheel" params="name y_pos">
+    <link name="${name}_wheel">
+      <visual>
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+        <material name="tyre_black"/>
+      </visual>
+      <collision>
+        <origin xyz="0 0 0" rpy="${pi/2} 0 0"/>
+        <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+      </collision>
+      <inertial>
+        <origin xyz="0 0 0" rpy="0 0 0"/>
+        <mass value="${wheel_mass}"/>
+        <xacro:cylinder_y_inertia m="${wheel_mass}" r="${wheel_radius}" h="${wheel_width}"/>
+      </inertial>
+    </link>
+    <joint name="${name}_wheel_joint" type="continuous">
+      <parent link="base_link"/>
+      <child link="${name}_wheel"/>
+      <origin xyz="0 ${y_pos} 0" rpy="0 0 0"/>
+      <axis xyz="0 1 0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:wheel name="left"  y_pos="${wheel_separation/2}"/>
+  <xacro:wheel name="right" y_pos="${-wheel_separation/2}"/>
+
+  <!-- ============ Passive casters (frictionless balls, see gazebo.xacro) ============ -->
+  <xacro:macro name="caster" params="name x_pos">
+    <link name="${name}_caster">
+      <visual>
+        <geometry><sphere radius="${caster_radius}"/></geometry>
+        <material name="caster_grey"/>
+      </visual>
+      <collision>
+        <geometry><sphere radius="${caster_radius}"/></geometry>
+      </collision>
+      <inertial>
+        <mass value="${caster_mass}"/>
+        <xacro:sphere_inertia m="${caster_mass}" r="${caster_radius}"/>
+      </inertial>
+    </link>
+    <joint name="${name}_caster_joint" type="fixed">
+      <parent link="base_link"/>
+      <child link="${name}_caster"/>
+      <origin xyz="${x_pos} 0 ${caster_radius - wheel_radius}" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <xacro:caster name="front" x_pos="${caster_x}"/>
+  <xacro:caster name="rear"  x_pos="${-caster_x}"/>
+
+  <!-- ============ 2D lidar ============ -->
+  <link name="lidar_link">
+    <visual>
+      <geometry><cylinder radius="${lidar_radius}" length="${lidar_h}"/></geometry>
+      <material name="lidar_red"/>
+    </visual>
+    <collision>
+      <geometry><cylinder radius="${lidar_radius}" length="${lidar_h}"/></geometry>
+    </collision>
+    <inertial>
+      <mass value="${lidar_mass}"/>
+      <xacro:cylinder_z_inertia m="${lidar_mass}" r="${lidar_radius}" h="${lidar_h}"/>
+    </inertial>
+  </link>
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/>
+    <child link="lidar_link"/>
+    <origin xyz="${lidar_x} 0 ${chassis_h + lidar_h/2}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- ============ Gazebo plugins and sensors ============ -->
+  <xacro:include filename="$(find diffbot_description)/urdf/gazebo.xacro"/>
+
+</robot>
